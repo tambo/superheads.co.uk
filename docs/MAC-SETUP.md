@@ -101,7 +101,7 @@ After opting into dependencies, use VS Code's **Terminal > New Terminal** in the
 npm run dev
 ```
 
-Open the localhost URL printed by Next.js (normally [http://localhost:3000](http://localhost:3000)); stop the server with Control-C. These are local checks, not deploy commands:
+Open [http://localhost:3001](http://localhost:3001), the only Superheads preview port (3000 is reserved for Orphism); stop the server with Control-C. These are local checks, not deploy commands:
 
 ```bash
 npm test

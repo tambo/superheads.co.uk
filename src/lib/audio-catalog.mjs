@@ -6,18 +6,19 @@ export const artist = {
   source: "https://orphism.co.uk/artists/tomaz-sounder/",
 };
 
-export const catalogueUrl = `${artist.origin}/audio/audio-list.php?folder=${artist.audioFolder}`;
+export const catalogueUrl = `https://superheads.co.uk/audio/audio-list.php?folder=${artist.audioFolder}`;
 
 export function audioOrigin(hostname = "") {
-  return hostname === "localhost" ? "https://dev.orphism.co.uk" : artist.origin;
+  if (hostname === "localhost") return "https://dev.superheads.co.uk";
+  return hostname === "dev.superheads.co.uk" ? "https://dev.superheads.co.uk" : "https://superheads.co.uk";
 }
 
-export function audioCatalogueUrl(origin = artist.origin) {
+export function audioCatalogueUrl(origin = "https://superheads.co.uk") {
   return `${origin}/audio/audio-list.php?folder=${artist.audioFolder}`;
 }
 
-export function parseAudioCatalogue(data, origin = artist.origin) {
-  if (![artist.origin, "https://dev.orphism.co.uk"].includes(origin)) throw new Error("Invalid audio origin");
+export function parseAudioCatalogue(data, origin = "https://superheads.co.uk") {
+  if (!["https://superheads.co.uk", "https://dev.superheads.co.uk"].includes(origin)) throw new Error("Invalid audio origin");
   if (!data || data.folder !== artist.audioFolder || !Array.isArray(data.files)) throw new Error("Invalid artist catalogue");
   return data.files.filter(file => file.type === "audio").map(file => {
     if (typeof file.filename !== "string" || !/^[a-zA-Z0-9 _\-.&]+\.(mp3|wav|ogg|m4a)$/i.test(file.filename) || file.filename.includes("..")) throw new Error("Invalid audio filename");

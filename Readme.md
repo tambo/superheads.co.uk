@@ -14,10 +14,10 @@ Requires Node.js 24.22.2 or newer within Node 24. Use your host's native archite
 
 ```bash
 npm ci
-npm run dev -- --port 3000
+npm run dev
 ```
 
-Use exactly `http://localhost:3000` for local previews; do not substitute `127.0.0.1` or another port. The audio service allowlists this origin. Stop an older Superheads preview occupying port 3000 before starting another.
+Use exactly `http://localhost:3001` for all local Superheads previews and tests; `npm run dev`, `npm run serve` and Playwright are pinned to it. Port 3000 is reserved for Orphism, so never run Superheads there, substitute `127.0.0.1`, or override the port. Locally, the audio player uses Superheads staging once the approved audio endpoints are deployed. Stop an older Superheads preview occupying port 3001 before starting another.
 
 ## Static Verification
 
@@ -30,7 +30,7 @@ npm run test:e2e
 npm run serve
 ```
 
-Static build output is `out/`; `npm run serve` serves it at `http://localhost:3000`. Stop the dev server before starting the static preview, and vice versa. No Node runtime is needed on the hosting server. Original exported artwork is already curated into public assets; the optional `npm run assets:curate` command requires the local private archive.
+Static build output is `out/`; `npm run serve` serves it at `http://localhost:3001`. Stop the dev server before starting the static preview, and vice versa. No Node runtime is needed on the hosting server. Original exported artwork is already curated into public assets; the optional `npm run assets:curate` command requires the local private archive.
 
 ## Branch Deployments
 

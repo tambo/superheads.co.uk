@@ -7,6 +7,6 @@ ErrorDocument 404 /404.html
     Header set X-Robots-Tag "noindex"
 </FilesMatch>
 
-<FilesMatch "\.(php|phtml|phar|asp|aspx|swf|fla)$">
+<FilesMatch "(?i)^(?!audio-list\.php$|audio-proxy\.php$).+\.(php|phtml|phar|asp|aspx|swf|fla)$">
     Require all denied
 </FilesMatch>

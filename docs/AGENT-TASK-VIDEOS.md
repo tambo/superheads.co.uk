@@ -10,7 +10,7 @@ Playlist curation: `public/config/videos.json` is intentionally hand-curated by 
 2. Check that `public/config/videos.json` has real 11-character IDs and titles, and that every video embeds (no embedding-disabled or private videos). Remove any that fail.
 3. Optionally assign a suitable `effect` and `start` per video. The effects are listed in the `effects` array of `videos.json`.
 4. Run `node --test tests/*.test.mjs`, `npx tsc --noEmit`, `npm run build` and `npx playwright test`. The Lab test "automatic shader changes hold the outgoing frame…" already fails and is not your concern.
-5. Run `npm run dev -- --port 3000` and open exactly `http://localhost:3000` (stop an older Superheads preview on port 3000 if needed). The audio service allowlists this origin. Open the Videos section and confirm the following. Fix any bugs in `src/components/video-visual.tsx`.
+5. Run `npm run dev` (pinned to port 3001) and open exactly `http://localhost:3001` (stop an older Superheads preview on port 3001 if needed; never use port 3000, which is reserved for Orphism). Open the Videos section and confirm the following. Fix any bugs in `src/components/video-visual.tsx`.
    - Video audio is the default; the audio-source control switches to Jukebox audio and mutes the video.
    - Shader overlays are available only with Jukebox audio selected. Switching to video audio turns the overlay off and disables its toggle.
    - QWERTY keys, pause, reset, auto-play and fullscreen work.

@@ -13,6 +13,9 @@ interface AudioInputSelectorProps {
   onActiveChange: (active: boolean) => void;
 }
 
+// Voice processing (echo cancellation/AGC) makes browsers duck other playback, so capture raw input.
+const rawAudio: MediaTrackConstraints = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+
 export default function AudioInputSelector({ onActiveChange }: AudioInputSelectorProps) {
   const [open, setOpen] = useState(false);
   const [devices, setDevices] = useState<AudioInputDevice[]>([]);
@@ -79,7 +82,7 @@ export default function AudioInputSelector({ onActiveChange }: AudioInputSelecto
 
   const requestPermission = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: rawAudio, video: false });
       stream.getTracks().forEach(track => track.stop());
       await enumerateDevices();
     } catch {
@@ -93,11 +96,7 @@ export default function AudioInputSelector({ onActiveChange }: AudioInputSelecto
     let stream: MediaStream | null = null;
     let context: AudioContext | null = null;
     try {
-      const audio: MediaTrackConstraints = {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      };
+      const audio: MediaTrackConstraints = { ...rawAudio };
       if (device.deviceId) audio.deviceId = { exact: device.deviceId };
       stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
       if (request !== requestRef.current) {

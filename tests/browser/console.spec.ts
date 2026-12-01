@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 
 const trackNames = ["Dark Horse - 303 Mix ", "Drum & Bass - Delicious Mix", "Feel The Vibration - Big Six Mix", "Minor Axis", "Morrodor 2 vox and 303", "OldSkool - Take 7", "Only Acid Funk", "Phased Return", "Slippers Ready - Genesis Mix", "Ultra Long Wave"];
 const catalogue = { folder: "tomaz-sounder", files: trackNames.map(title => ({ title, filename: `${title}.mp3`, type: "audio", proxyUrl: `/audio/audio-proxy.php?${new URLSearchParams({ file: `tomaz-sounder/${title}.mp3` })}` })) };
-const audioCatalogueRoute = /https:\/\/(?:dev\.)?orphism\.co\.uk\/audio\/audio-list\.php\?/;
-const audioProxyRoute = /https:\/\/(?:dev\.)?orphism\.co\.uk\/audio\/audio-proxy\.php\?/;
+const audioCatalogueRoute = /https:\/\/(?:dev\.)?superheads\.co\.uk\/audio\/audio-list\.php\?/;
+const audioProxyRoute = /https:\/\/(?:dev\.)?superheads\.co\.uk\/audio\/audio-proxy\.php\?/;
 
 test.beforeEach(async ({ page }) => {
   await page.route(audioCatalogueRoute, route => route.fulfill({ json: catalogue }));
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   audio.writeUInt32LE(8000, 24); audio.writeUInt32LE(16000, 28); audio.writeUInt16LE(2, 32); audio.writeUInt16LE(16, 34);
   audio.write("data", 36); audio.writeUInt32LE(audio.length - 44, 40);
   await page.route(audioProxyRoute, route => {
-    const corsHeaders = { "Access-Control-Allow-Origin": route.request().headers().origin || "http://localhost:3000" };
+    const corsHeaders = { "Access-Control-Allow-Origin": route.request().headers().origin || "http://localhost:3001" };
     const range = route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/);
     if (!range) return route.fulfill({ contentType: "audio/wav", headers: { ...corsHeaders, "Accept-Ranges": "bytes" }, body: audio });
     const start = Number(range[1]);
@@ -56,9 +56,12 @@ test("Music pads drive the PHP audio player and transport controls", async ({ pa
   await page.keyboard.press("p");
   await expect(page.locator(".audio-now-playing strong")).toHaveText(trackNames[9]);
   await page.getByRole("button", { name: "Stop audio", exact: true }).click();
+  await page.locator(".pad-9").click();
+  await expect(page.getByRole("button", { name: "Pause audio", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Stop audio", exact: true }).click();
   expect(await page.locator("audio").evaluate((element: HTMLAudioElement) => element.currentTime)).toBe(0);
   await page.getByRole("slider", { name: "Audio volume" }).fill("0.4");
-  expect(await page.locator("audio").evaluate((element: HTMLAudioElement) => element.volume)).toBe(0.4);
+  expect(await page.locator("audio").evaluate((element: HTMLAudioElement) => element.volume)).toBe(1);
   await page.getByRole("button", { name: "LAB", exact: true }).click();
   await page.getByRole("button", { name: "MUSIC", exact: true }).click();
   await expect(page.locator(".pad-9")).toHaveAttribute("aria-pressed", "true");
@@ -90,14 +93,20 @@ test("audio player dropdown lists, scrolls and selects available tracks", async 
 
 test("Lab audio input drives analyser only and can be stopped", async ({ page }) => {
   await page.addInitScript(() => {
-    const stats = { constraints: null as MediaStreamConstraints | null, analyserConnected: false, connectedToOutput: false, trackStops: 0 };
+    const stats = { constraints: null as MediaStreamConstraints | null, analyserConnected: false, connectedToOutput: false, trackStops: 0, gainValue: 1, gainConnected: false };
     const track = { stop() { stats.trackStops += 1; }, addEventListener() {} };
     const stream = { active: true, getTracks: () => [track], getAudioTracks: () => [track] };
     class FakeAudioContext {
       destination = {};
       state = "running";
       createAnalyser() {
-        return { fftSize: 0, frequencyBinCount: 128, smoothingTimeConstant: 0, getByteFrequencyData(values: Uint8Array) { values.fill(96); } };
+        return { fftSize: 0, frequencyBinCount: 128, smoothingTimeConstant: 0, connect() {}, getByteFrequencyData(values: Uint8Array) { values.fill(96); } };
+      }
+      createGain() {
+        return { gain: { get value() { return stats.gainValue; }, set value(value: number) { stats.gainValue = value; } }, connect() { stats.gainConnected = true; } };
+      }
+      createMediaElementSource() {
+        return { connect() {} };
       }
       createMediaStreamSource() {
         return { connect: (destination: unknown) => {
@@ -137,11 +146,19 @@ test("Lab audio input drives analyser only and can be stopped", async ({ page })
   await expect(audioToggle).toBeEnabled();
   await expect(audioToggle).toHaveAttribute("aria-label", "Pause audio");
   await expect.poll(() => page.locator("audio").evaluate(audio => (audio as HTMLAudioElement).paused)).toBe(false);
+  await page.getByRole("slider", { name: "Audio volume" }).fill("0.4");
+  const gainState = await page.evaluate(() => (window as unknown as Window & { __audioInputStats: { gainValue: number; gainConnected: boolean } }).__audioInputStats);
+  expect(gainState.gainConnected).toBe(true);
+  expect(gainState.gainValue).toBe(0.4);
+  expect(await page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.volume)).toBe(1);
   await page.getByRole("button", { name: "Stop audio", exact: true }).click();
   await page.locator(".pad-2").click();
   await page.locator(".pad-3").click();
   await expect(page.locator(".pad-3")).toHaveAttribute("aria-pressed", "true");
   expect(await page.locator("audio").evaluate((audio: HTMLAudioElement) => ({ paused: audio.paused, time: audio.currentTime }))).toEqual({ paused: true, time: 0 });
+  await page.getByRole("button", { name: "Play audio", exact: true }).click();
+  await expect.poll(() => page.locator("audio").evaluate(audio => (audio as HTMLAudioElement).paused)).toBe(false);
+  await page.getByRole("button", { name: "Stop audio", exact: true }).click();
   await page.getByRole("button", { name: "Audio input: USB Microphone" }).click();
   const selectedInput = page.getByRole("group", { name: "Audio input devices" }).getByRole("button", { name: "USB Microphone" });
   const optionLayout = await selectedInput.evaluate(option => {
@@ -201,7 +218,7 @@ test("visual auto-play changes randomly after 5-10 seconds and respects pause, o
   await expect(page.locator(".display-copy h2")).toHaveText("Spak Invaders");
 });
 
-test("automatic visuals preserve paused and stopped audio while manual visual selection restarts it", async ({ page }) => {
+test("automatic and manual visual selection preserve paused and stopped audio", async ({ page }) => {
   await page.goto("/");
   await enterLab(page);
   await page.locator(".pad-1").click();
@@ -219,7 +236,7 @@ test("automatic visuals preserve paused and stopped audio while manual visual se
   await page.clock.fastForward(20000);
   expect(await page.locator("audio").evaluate((audio: HTMLAudioElement) => ({ paused: audio.paused, time: audio.currentTime }))).toEqual({ paused: true, time: 0 });
   await page.locator(".pad[aria-pressed=true]").click();
-  await expect(page.getByRole("button", { name: "Pause audio", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play audio", exact: true })).toBeVisible();
 });
 
 test("automatic video changes never restart stopped Jukebox audio", async ({ page }) => {
@@ -245,6 +262,29 @@ test("automatic video changes never restart stopped Jukebox audio", async ({ pag
   expect(await page.locator("audio").evaluate((audio: HTMLAudioElement) => ({ paused: audio.paused, time: audio.currentTime }))).toEqual({ paused: true, time: 0 });
   await expect(page.getByRole("button", { name: "Play audio", exact: true })).toBeVisible();
   await expect(autoPlay).toHaveAttribute("aria-pressed", "true");
+});
+
+test("manual video selection never changes Jukebox play or stop state", async ({ page }) => {
+  await page.route(/youtube(-nocookie)?\.com/, route => route.abort());
+  await page.route("**/config/videos.json", route => route.fulfill({ json: {
+    effects: [{ name: "Beat Rings", file: "/video-effects/beat-rings.frag", blend: "screen" }],
+    videos: [{ id: "aaaaaaaaaaa", title: "First" }, { id: "bbbbbbbbbbb", title: "Second" }, { id: "ccccccccccc", title: "Third" }],
+  } }));
+  await page.goto("/");
+  await enterLab(page);
+  await page.getByRole("button", { name: "VIDEOS", exact: true }).click();
+  await page.getByRole("button", { name: "Audio source: video" }).click();
+  const audio = page.locator("audio");
+  await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(false);
+  await page.locator(".pad-1").click();
+  await page.keyboard.press("e");
+  await expect(page.locator(".pad-2")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => audio.evaluate(element => (element as HTMLAudioElement).paused)).toBe(false);
+  await page.getByRole("button", { name: "Stop audio", exact: true }).click();
+  await page.locator(".pad-0").click();
+  await page.keyboard.press("w");
+  await expect(page.locator(".pad-1")).toHaveAttribute("aria-pressed", "true");
+  expect(await audio.evaluate((element: HTMLAudioElement) => ({ paused: element.paused, time: element.currentTime }))).toEqual({ paused: true, time: 0 });
 });
 
 test("automatic shader changes hold the outgoing frame then dissolve into the ready shader", async ({ page }) => {
@@ -400,6 +440,7 @@ test("visual moves, pauses at its current frame and responds to pointer", async 
   await page.locator(".display").click();
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Play visual", exact: true })).toBeVisible();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const frozen = await pixels();
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   expect(await pixels()).toBe(frozen);
@@ -597,8 +638,8 @@ test("YouTube videos preserve proportions and fit centered in the display", asyn
   await page.goto("/");
   await enterLab(page);
   await page.getByRole("button", { name: "VIDEOS", exact: true }).click();
-  for (const width of [1440, 390, 320]) {
-    await page.setViewportSize({ width, height: 900 });
+  for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [390, 844], [320, 720]]) {
+    await page.setViewportSize({ width, height });
     const geometry = await page.evaluate(() => {
       const displayRect = document.querySelector(".display")!.getBoundingClientRect();
       const displayElement = document.querySelector(".display")!;
@@ -646,7 +687,7 @@ test("video player sends referrer identity and reports stalled playback with a r
   const iframe = page.locator(".video-host iframe");
   await expect(iframe).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");
   const iframeUrl = new URL((await iframe.getAttribute("src"))!);
-  expect(iframeUrl.searchParams.get("origin")).toBe("http://localhost:3000");
+  expect(iframeUrl.searchParams.get("origin")).toBe("http://localhost:3001");
   expect(iframeUrl.searchParams.get("mute")).toBe("0");
   expect(iframeUrl.searchParams.get("autoplay")).toBe("1");
   await page.clock.runFor(1);
