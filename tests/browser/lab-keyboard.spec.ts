@@ -25,8 +25,12 @@ test("alphabet keys select every added visual and brackets toggle fullscreen and
   await toggle.focus();
   await page.keyboard.press("[");
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(page.locator(".display")).toHaveClass(/(^|\s)fullscreen(\s|$)/);
+  const size = page.viewportSize()!;
+  await expect.poll(() => page.locator(".display").boundingBox()).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height });
   await page.keyboard.press("[");
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(page.locator(".display")).not.toHaveClass(/(^|\s)fullscreen(\s|$)/);
   await page.getByRole("button", { name: "GAMES", exact: true }).click();
   await page.keyboard.press("]");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");

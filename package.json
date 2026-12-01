@@ -10,7 +10,7 @@
     "check:runtime": "node scripts/check-runtime.mjs",
     "preinstall": "npm run check:runtime",
     "predev": "npm run check:runtime",
-    "dev": "next dev",
+    "dev": "next dev --hostname localhost --port 3001",
     "prebuild": "npm run check:runtime",
     "build": "next build && node scripts/check-export.mjs",
     "pretypecheck": "npm run check:runtime",
@@ -22,7 +22,7 @@
     "preassets:curate": "npm run check:runtime",
     "assets:curate": "node scripts/curate-assets.mjs",
     "preserve": "npm run check:runtime",
-    "serve": "serve out -l 3000",
+    "serve": "serve out --listen tcp://localhost:3001 --no-port-switching",
     "predeploy:preview": "npm run check:runtime",
     "deploy:preview": "bash scripts/deploy.sh preview",
     "predeploy:apply": "npm run check:runtime",
@@ -30,7 +30,7 @@
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

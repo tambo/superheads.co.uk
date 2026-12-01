@@ -102,6 +102,7 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
     let frame = 0;
     let previous = 0;
     let firstFrame = true;
+    let heldLevels = [0, 0, 0, 0];
     const draw = (timestamp: number) => {
       if (!pausedRef.current && !reduced.matches) timeline.current.elapsed += previous ? Math.min(timestamp - previous, 50) / 1000 * shader.speed : 0;
       previous = timestamp;
@@ -109,8 +110,11 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
       gl.uniform3f(resolution, canvas.width, canvas.height, 1);
       gl.uniform1f(time, timeline.current.elapsed);
       gl.uniform4f(mouse, pointer.current.x * canvas.width, (1 - pointer.current.y) * canvas.height, 0, 0);
-      const levels = audioLevels.live ? audioLevels : audioLevels.playing ? simulatedLevels(timestamp / 1000) : null;
-      gl.uniform4f(audio, levels?.bass ?? 0, levels?.mid ?? 0, levels?.treble ?? 0, levels?.level ?? 0);
+      if (!pausedRef.current) {
+        const levels = audioLevels.live ? audioLevels : audioLevels.playing ? simulatedLevels(timestamp / 1000) : null;
+        heldLevels = [levels?.bass ?? 0, levels?.mid ?? 0, levels?.treble ?? 0, levels?.level ?? 0];
+      }
+      gl.uniform4f(audio, heldLevels[0], heldLevels[1], heldLevels[2], heldLevels[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       hasFrame.current = true;
       if (firstFrame) {

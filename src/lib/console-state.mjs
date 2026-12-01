@@ -43,7 +43,6 @@ export function consoleReducer(state, action) {
   if (action.type === "context" && contexts.some(context => context.id === action.context)) {
     return { ...state, context: action.context, slot: action.context === "music" ? state.audioIndex : 0, paused: false, automaticVisual: false };
   }
-  if (action.type === "manual-audio-source") return { ...state, automaticVisual: false };
   const context = contexts.find(context => context.id === state.context);
   const itemCount = state.context === "music" ? state.musicTracks.length : state.context === "lab" && state.labCount !== null ? state.labCount : state.context === "videos" ? state.videoCount ?? 0 : context.items.length;
   if (action.type === "slot" && Number.isInteger(action.slot) && action.slot >= 0 && action.slot < itemCount) {
