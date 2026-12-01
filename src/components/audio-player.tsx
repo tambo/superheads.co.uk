@@ -21,6 +21,9 @@ export default function AudioPlayer({ tracks, index, revision, loading, error, s
   const [playbackError, setPlaybackError] = useState("");
   const [corsMode, setCorsMode] = useState<"anonymous" | undefined>("anonymous");
   const analyser = useRef<AnalyserNode | null>(null);
+  const outputGain = useRef<GainNode | null>(null);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
   const suspendedRef = useRef(suspended);
   suspendedRef.current = suspended;
   const track = tracks[index];
@@ -41,16 +44,22 @@ export default function AudioPlayer({ tracks, index, revision, loading, error, s
         const node = context.createAnalyser();
         node.fftSize = 256;
         node.smoothingTimeConstant = 0.6;
+        const gain = context.createGain();
+        gain.gain.value = volumeRef.current;
         context.createMediaElementSource(audio).connect(node);
-        node.connect(context.destination);
+        node.connect(gain);
+        gain.connect(context.destination);
+        audio.volume = 1;
         analyser.current = node;
+        outputGain.current = gain;
       } catch { context = undefined; }
     };
     audio.addEventListener("play", connect);
     return () => {
       audio.removeEventListener("play", connect);
       analyser.current = null;
-      audioLevels.live = false;
+      outputGain.current = null;
+      if (!audioLevels.inputActive) audioLevels.live = false;
       context?.close().catch(() => {});
     };
   }, [corsMode]);
@@ -106,7 +115,10 @@ export default function AudioPlayer({ tracks, index, revision, loading, error, s
     if (!audio || !track || suspended) return;
     setPlaybackError("");
     if (!audio.paused) audio.pause();
-    else audio.play().catch(() => setPlaybackError("Playback unavailable. Check streaming access."));
+    else {
+      audioLevels.userStopped = false;
+      audio.play().catch(() => setPlaybackError("Playback unavailable. Check streaming access."));
+    }
   };
 
   return <section className="audio-player" aria-label="Tomaz Sounder audio player">
@@ -157,6 +169,7 @@ export default function AudioPlayer({ tracks, index, revision, loading, error, s
         <button aria-label="Stop audio" title="Stop audio" disabled={!track} onClick={() => {
           const audio = audioRef.current;
           if (audio) { audio.pause(); audio.currentTime = 0; }
+          audioLevels.userStopped = true;
           setElapsed(0);
         }}><Square /></button>
         <button className="audio-play" aria-label={playing ? "Pause audio" : "Play audio"} title={suspended ? "Video audio is selected" : playing ? "Pause audio" : "Play audio"} disabled={!track || suspended} onClick={togglePlay}>{playing ? <Pause /> : <Play />}</button>
@@ -165,13 +178,15 @@ export default function AudioPlayer({ tracks, index, revision, loading, error, s
       <label className="audio-volume"><Volume2 aria-hidden="true" /><input type="range" aria-label="Audio volume" min="0" max="1" step="0.01" value={volume} onChange={event => {
         const value = Number(event.target.value);
         setVolume(value);
-        if (audioRef.current) audioRef.current.volume = value;
+        volumeRef.current = value;
+        if (outputGain.current) outputGain.current.gain.value = value;
+        if (audioRef.current) audioRef.current.volume = outputGain.current ? 1 : value;
       }} /></label>
     </div>
     <audio key={corsMode || "plain"} ref={audioRef} crossOrigin={corsMode} src={track?.source} preload="none" onLoadedMetadata={event => {
       setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0);
-      event.currentTarget.volume = volume;
-    }} onTimeUpdate={event => setElapsed(event.currentTarget.currentTime)} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={() => {
+      event.currentTarget.volume = outputGain.current ? 1 : volumeRef.current;
+    }} onTimeUpdate={event => setElapsed(event.currentTarget.currentTime)} onPlay={() => { audioLevels.userStopped = false; setPlaying(true); }} onPause={() => setPlaying(false)} onError={() => {
       if (corsMode) setCorsMode(undefined);
       else setPlaybackError("Streaming unavailable for this site.");
     }} onEnded={() => {

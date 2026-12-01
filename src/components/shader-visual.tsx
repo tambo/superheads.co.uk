@@ -16,7 +16,10 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
   const pointer = useRef({ x: 0.5, y: 0.5 });
   const timeline = useRef({ key: "", elapsed: 0 });
   const pausedRef = useRef(paused);
-  const [source, setSource] = useState("");
+  const [loaded, setLoaded] = useState({ key: "", text: "" });
+  const shaderKey = shader.file || shader.source || "";
+  // Source belonging to a previous shader is ignored so it is never drawn with the new shader's settings.
+  const source = loaded.key === shaderKey ? loaded.text : "";
   const [error, setError] = useState("");
   pausedRef.current = paused;
 
@@ -36,13 +39,12 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
         outgoing.hidden = false;
       }
     }
-    setSource("");
     setError("");
-    if (shader.source) { setSource(shader.source); return; }
+    if (shader.source) { setLoaded({ key: shaderKey, text: shader.source }); return; }
     const controller = new AbortController();
     fetch(shader.file!, { signal: controller.signal, cache: "no-cache" }).then(async response => {
       if (!response.ok) throw new Error("missing");
-      setSource(await response.text());
+      setLoaded({ key: shaderKey, text: await response.text() });
     }).catch(() => { if (!controller.signal.aborted) setError("Shader file unavailable."); });
     return () => controller.abort();
   }, [shader.file, shader.source]);
@@ -100,6 +102,7 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
     let frame = 0;
     let previous = 0;
     let firstFrame = true;
+    let heldLevels = [0, 0, 0, 0];
     const draw = (timestamp: number) => {
       if (!pausedRef.current && !reduced.matches) timeline.current.elapsed += previous ? Math.min(timestamp - previous, 50) / 1000 * shader.speed : 0;
       previous = timestamp;
@@ -107,8 +110,11 @@ export default function ShaderVisual({ shader, paused, revision, crossfade = fal
       gl.uniform3f(resolution, canvas.width, canvas.height, 1);
       gl.uniform1f(time, timeline.current.elapsed);
       gl.uniform4f(mouse, pointer.current.x * canvas.width, (1 - pointer.current.y) * canvas.height, 0, 0);
-      const levels = audioLevels.live ? audioLevels : audioLevels.playing ? simulatedLevels(timestamp / 1000) : null;
-      gl.uniform4f(audio, levels?.bass ?? 0, levels?.mid ?? 0, levels?.treble ?? 0, levels?.level ?? 0);
+      if (!pausedRef.current) {
+        const levels = audioLevels.live ? audioLevels : audioLevels.playing ? simulatedLevels(timestamp / 1000) : null;
+        heldLevels = [levels?.bass ?? 0, levels?.mid ?? 0, levels?.treble ?? 0, levels?.level ?? 0];
+      }
+      gl.uniform4f(audio, heldLevels[0], heldLevels[1], heldLevels[2], heldLevels[3]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       hasFrame.current = true;
       if (firstFrame) {

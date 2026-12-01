@@ -78,6 +78,7 @@ function Visual({ slot, paused, revision }: { slot: number; paused: boolean; rev
 export default function Collection() {
   const [state, dispatch] = useReducer(consoleReducer, initialState);
   const [pseudoFullscreen, setPseudoFullscreen] = useState(false);
+  const [nativeFullscreen, setNativeFullscreen] = useState(false);
   const [videoAudioSource, setVideoAudioSource] = useState<"video" | "jukebox">("video");
   const [videoShaderEnabled, setVideoShaderEnabled] = useState(false);
   const [audioInputActive, setAudioInputActive] = useState(false);
@@ -140,7 +141,7 @@ export default function Collection() {
     return () => controller.abort();
   }, []);
 
-  const wantsAudio = ((state.context === "lab" && Boolean(shaders[state.slot]?.playAudio)) || (videoUsesJukebox && videos.length > 0));
+  const wantsAudio = state.context === "lab" && Boolean(shaders[state.slot]?.playAudio);
   useEffect(() => {
     if (!state.autoVisuals || state.paused || !visualContext || visualCount < 2) return;
     const next = randomVisualStep(state.slot, visualCount);
@@ -149,13 +150,22 @@ export default function Collection() {
   }, [state.autoVisuals, state.paused, state.context, state.slot, visualCount]);
 
   useEffect(() => {
-    if (!state.automaticVisual && !audioInputActive && wantsAudio && state.musicTracks.length && !audioLevels.playing) dispatch({ type: "audio-track", slot: state.audioIndex });
-  }, [wantsAudio, videoUsesJukebox, state.automaticVisual, state.manualVisualRevision, state.musicTracks.length]);
+    if (!state.automaticVisual && !audioInputActive && !audioLevels.userStopped && wantsAudio && state.musicTracks.length && !audioLevels.playing) dispatch({ type: "audio-track", slot: state.audioIndex });
+  }, [wantsAudio, state.automaticVisual, state.manualVisualRevision, state.musicTracks.length]);
 
   useEffect(() => {
-    const release = () => { if (!document.fullscreenElement) screen.orientation?.unlock?.(); };
-    document.addEventListener("fullscreenchange", release);
-    return () => document.removeEventListener("fullscreenchange", release);
+    const fullscreenDocument = document as Document & { webkitFullscreenElement?: Element | null };
+    const sync = () => {
+      const active = (document.fullscreenElement || fullscreenDocument.webkitFullscreenElement) === displayRef.current;
+      setNativeFullscreen(Boolean(active && displayRef.current));
+      if (!active) screen.orientation?.unlock?.();
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
   }, []);
 
   useEffect(() => {
@@ -210,7 +220,7 @@ export default function Collection() {
       <h1><img src="/artwork/home/4.svg" alt="superheads" width="145" height="27" /></h1>
       <p>departing non-stop to all digital destinations</p>
       </div>
-      <AudioPlayer tracks={state.musicTracks} index={state.audioIndex} revision={state.audioRevision} loading={catalogueLoading} error={catalogueError} suspended={suspendJukebox} onSelect={slot => dispatch({ type: "audio-track", slot })} onRetry={() => setCatalogueAttempt(value => value + 1)} />
+      <AudioPlayer tracks={state.musicTracks} index={state.audioIndex} revision={state.audioRevision} loading={catalogueLoading} error={catalogueError} suspended={suspendJukebox} onSelect={slot => { audioLevels.userStopped = false; dispatch({ type: "audio-track", slot }); }} onRetry={() => setCatalogueAttempt(value => value + 1)} />
     </header>
     <aside className="destination" aria-label="Gig-a-bites">
       <img className="map-arrow" src="/artwork/home/191.svg" width="69" height="69" alt="" aria-hidden="true" />
@@ -225,7 +235,7 @@ export default function Collection() {
       <span className="map-marker" />
     </aside>
     <section className="screen-section" id="main-display" aria-label="Main display">
-      <div className={pseudoFullscreen ? "display pseudo-fullscreen" : "display"} ref={displayRef}>
+      <div className={pseudoFullscreen ? "display pseudo-fullscreen" : nativeFullscreen ? "display fullscreen" : "display"} ref={displayRef}>
         {pseudoFullscreen && <button className="exit-fullscreen" aria-label="Exit fullscreen" title="Exit fullscreen - Escape" onClick={() => setPseudoFullscreen(false)}><Minimize /></button>}
             {state.context === "videos" && videos.length ? <VideoVisual video={videos[state.slot] || videos[0]} paused={state.paused} revision={state.revision} muted={videoUsesJukebox} overlayEnabled={videoShaderActive} /> : state.context === "lab" && shaders.length ? <ShaderVisual shader={shaders[state.slot] || shaders[0]} paused={state.paused} revision={state.revision} crossfade={state.automaticVisual} /> : state.context === "lab" ? <Visual slot={state.slot} paused={state.paused} revision={state.revision} /> : <div className="display-copy">
           <span className="eyebrow">{context.label}</span>
@@ -245,7 +255,7 @@ export default function Collection() {
             <button ref={videoAudioButtonRef} aria-label={videoAudioSource === "video" ? "Audio source: video" : "Audio source: Jukebox"} aria-keyshortcuts={"'"} aria-pressed={videoUsesJukebox} title={`Audio source: ${videoAudioSource} - toggle with '`} onClick={() => {
               const nextSource = videoAudioSource === "video" ? "jukebox" : "video";
               setVideoAudioSource(nextSource);
-              if (nextSource === "jukebox") dispatch({ type: "manual-audio-source" });
+              if (nextSource === "jukebox" && !audioLevels.playing) dispatch({ type: "audio-track", slot: state.audioIndex });
               if (nextSource === "video") setVideoShaderEnabled(false);
             }}>{videoUsesJukebox ? <Music2 /> : <Volume2 />}</button>
             <button ref={videoOverlayButtonRef} aria-label="Shader overlay" aria-keyshortcuts={"\\"} aria-pressed={videoShaderActive} title={videoUsesJukebox ? "Toggle shader overlay - \\" : "Shader overlay - \\ - select Jukebox audio to enable"} disabled={!videoUsesJukebox} onClick={() => setVideoShaderEnabled(value => !value)}><Sparkles /></button>

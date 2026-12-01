@@ -21,7 +21,7 @@ This is the canonical project-wide, always-on guidance for agents working in thi
 - Use the canonical interface vocabulary in the project guide and modernisation skill when discussing controls. In particular, distinguish the top-right Jukebox section tile from the Jukebox Audio Player in the header.
 - Distinguish historical material from present availability. Never fabricate active services, clients, events, playable media, or working legacy integrations.
 - The Lab Audio Input Selector is opt-in and requests browser microphone permission only after a user action. Capture is for shader analysis only: connect microphone streams to an analyser, never to the audio output. Stop tracks and close audio contexts when deselected or unmounted; retain a clear unavailable/permission-denied state.
-- Music-player integration uses Orphism's Tomaz Sounder metadata and existing PHP catalogue/proxy from the browser. No PHP is deployed to Superheads. Staging/production origins passed catalogue CORS and range-access checks after the user's Orphism update; localhost remains blocked. Preserve explicit unavailable states and do not claim fixture-based tests prove production audio playback.
+- Music-player integration retains Orphism's Tomaz Sounder metadata and catalogue/stream contract. User-approved exception: deploy only the reviewed `public/audio/audio-list.php`, `audio-proxy.php`, and their non-public `audio-common.php` helper on Superheads; they read the existing shared `orphism-audio` directory. Deployed Superheads browsers use their own origin; localhost uses Superheads staging. Preserve explicit unavailable states and do not claim fixture-based tests prove deployment or actual playback.
 - The current first prototype is the screenshot-led media console with newly authored AV Lab visual studies. These are not reconstructed original animations. Browser-local favourites, shape filtering, detailed Portfolio case studies and original media migration remain pending until explicitly completed and verified.
 
 ## Archive And Security
@@ -39,16 +39,17 @@ This is the canonical project-wide, always-on guidance for agents working in thi
 
 - Use the current stable Next.js release at implementation time, TypeScript, and App Router. Record the chosen version in the project guide.
 - Configure static export with `output: 'export'`, `trailingSlash: true`, and `images: { unoptimized: true }`. Deploy at the domain root, without a subdirectory base path.
-- No API routes, Server Actions, SSR, request-time server logic, or runtime PHP, ASP, or SWF. Build-time static rendering is allowed. Use client-side browser APIs only where needed.
+- No API routes, Server Actions, SSR, or runtime ASP/SWF. The only approved runtime PHP is the reviewed audio catalogue, proxy and helper under `public/audio/`; no other request-time backend is permitted. Build-time static rendering is allowed.
 - Recreate interactions with modern accessible HTML, CSS, and TypeScript. Never embed Flash or silently imply unsupported legacy features work.
 - Verify static output, routes, asset references, desktop/mobile layout, keyboard access, and browser-local state. Report untested behavior honestly.
 
 ## Local Preview Origin
 
-- Run every local Superheads preview at exactly `http://localhost:3000` (not `127.0.0.1` or another port). The Orphism audio catalogue and streaming service allowlist this origin.
-- Keep dev, static preview, and browser-test configuration on port 3000. Only one preview can use it at a time; check the listener first and stop or terminate an older Superheads preview if needed. Do not stop an unrelated process.
-- Use `npm run dev -- --port 3000` for development. Static serving and Playwright use the same `localhost:3000` origin.
-- **Mandatory cleanup:** when a local preview or test server is no longer needed, stop the process/terminal that started it and verify its port is no longer listening. Before terminating a PID, verify its command and working directory; stop only processes started by the agent. Never kill an unidentified or pre-existing user service.
+- **Port 3001 is mandatory and exclusive.** Run every local Superheads preview, dev server, static preview, Playwright run, browser test, smoke test, and staging audio check at exactly `http://localhost:3001`. Port 3000 is reserved for simultaneous Orphism work: never start, stop, reuse, test against, or open a Superheads preview on port 3000. Never use `127.0.0.1`, another port, or automatic port switching.
+- Use only the pinned scripts: `npm run dev` (`localhost:3001`), `npm run serve` (`localhost:3001`, no port switching) and `npm run test:e2e` (Playwright on `localhost:3001`). Do not pass `--port`, `-p`, `-l`, `PORT`, or another listen option. If a tool drops `cd`, use `npm --prefix /Volumes/LaCie/dev/projects/superheads.co.uk run ...` so Orphism is never started by mistake.
+- Before starting a preview, check port 3001 and confirm its command and working directory. Only one Superheads preview may use it at a time; stop only an older Superheads preview started by the agent. If 3001 is occupied by anything else, stop and report the blocker; never fall back to 3000.
+- Local audio testing uses `http://localhost:3001` against Superheads staging (`https://dev.superheads.co.uk`) only; never test localhost against production audio.
+- **Mandatory cleanup:** when a local preview or test server is no longer needed, stop the process/terminal that started it and verify port 3001 is no longer listening. Before terminating a PID, verify its command and working directory; stop only processes started by the agent. Never kill an unidentified or pre-existing user service, and never touch port 3000 processes.
 
 ## Git And Deployment Boundaries
 
@@ -56,7 +57,7 @@ This is the canonical project-wide, always-on guidance for agents working in thi
 - Local Git initialisation is authorised. Do not create commits, remotes, remote repositories, or push without an explicit request.
 - Branch deployments are implemented in the workflow: `develop` targets `dev.superheads.co.uk`, `main` targets `superheads.co.uk`. Follow [deployment guidance](docs/DEPLOYMENT.md). Repository readiness variables gate initial activation; staging hosting, GitHub secrets and environment protection require configuration and verification. Never enable those gates or perform extra deployments without authorisation.
 - The hosting account is shared with Orphism, but targets must be Superheads-only. Refer to SSH environment variables `sshorphismuser`, `sshserver`, and `sshport`; never record their values or copy another site's deployment settings.
-- Only the generated static `out/` contents may be deployed to the separately verified Superheads target. Preserve `.well-known/`; exclude the archive, source, secrets, and legacy server files.
+- Only the generated `out/` contents, including the explicitly approved audio PHP files, may be deployed to the separately verified Superheads target. Preserve `.well-known/`; exclude the archive, source, secrets, and legacy server files. Verify PHP, shared-media access, origin restrictions, byte ranges, and real playback on staging before production.
 - Maintain application, documentation and deployment checks together when their contracts change.
 
 <!-- BEGIN:nextjs-agent-rules -->
